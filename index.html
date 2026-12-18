@@ -1,10 +1,119 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <title>Orion Tech</title>
-  <meta http-equiv="refresh" content="0; url=citylab/">
-  <link rel="canonical" href="https://orion-tech.io/citylab/">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ORION multiverse</title>
+<meta name="claude:search" content="A landing page for the ORION multiverse, a family of ventures. Black, minimal and full-bleed, with large type and one section per venture: PXP Architecture, ORI and CityLab link to their sites, and Cygnus PM and PXP Laboratories are marked as coming soon. A sober, aerospace-style company hub or portal page with a thin-line Orion constellation in the opening screen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#000;--ink:#f2f2f2;--mute:#8c8c8c;--line:#262626}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.pad{padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+nav{position:fixed;inset:0 0 auto;z-index:5;display:flex;justify-content:space-between;align-items:center;gap:16px;height:64px;background:linear-gradient(#000c,#0000)}
+.logo{font:600 17px/1 "Inter Tight",sans-serif;letter-spacing:.32em;text-decoration:none}
+nav ul{display:flex;gap:clamp(12px,2.4vw,32px);list-style:none;margin:0;padding:0}
+nav ul a{font-size:14px;text-decoration:none;color:var(--ink);opacity:.8}
+nav ul a:hover{opacity:1}
+@media(max-width:620px){nav ul{display:none}}
+.panel{position:relative;min-height:100vh;min-height:100svh;display:flex;align-items:flex-end;padding-block:120px clamp(48px,9vh,96px);overflow:hidden;border-bottom:1px solid #111}
+.panel>svg,.panel>.sky{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.copy{position:relative;z-index:1;max-width:560px}
+.kick{font-size:14px;color:var(--mute);margin:0 0 12px}
+h1,h2{font:600 clamp(38px,6vw,72px)/1.02 "Inter Tight",sans-serif;margin:0 0 18px;letter-spacing:-.01em}
+.copy p.d{font-size:17px;color:#c8c8c8;margin:0 0 32px;max-width:30em}
+.btn{display:inline-flex;align-items:center;gap:14px;min-height:50px;padding:0 28px;border:2px solid var(--ink);font:500 15px/1 Inter,sans-serif;text-decoration:none;transition:background .25s,color .25s}
+.btn:hover{background:var(--ink);color:#000}
+.btn:focus-visible,nav a:focus-visible,.idx a:focus-visible{outline:2px solid var(--ink);outline-offset:4px}
+.btn.off{border-color:#555;color:var(--mute);pointer-events:none}
+.idx{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));border-top:1px solid var(--line);padding-block:0}
+.idx a,.idx span{display:block;padding:22px 0 26px;border-bottom:1px solid var(--line);text-decoration:none}
+.idx b{display:block;font:600 17px/1.2 "Inter Tight",sans-serif}
+.idx small{font-size:13px;color:var(--mute)}
+.idx a:hover b{text-decoration:underline;text-underline-offset:4px}
+footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-block:28px;color:var(--mute);font-size:13px}
+.st{animation:tw 5s ease-in-out infinite}
+@keyframes tw{50%{opacity:.25}}
+@media(prefers-reduced-motion:reduce){.st{animation:none}}
+</style>
 </head>
-<body><p><a href="citylab/">CityLab · Urban Dynamics</a></p></body>
+<body>
+<nav class="pad">
+ <a class="logo" href="#top">ORION</a>
+ <ul id="navl"></ul>
+</nav>
+
+<section class="panel pad" id="top">
+ <svg id="hero" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+ <div class="copy">
+  <p class="kick">ORION multiverse</p>
+  <h1>A constellation of excellence</h1>
+  <p class="d">A family of ventures in architecture, homes, cities and research. Each one stands on its own. Together they make one sky.</p>
+  <a class="btn" href="#ventures">Explore</a>
+ </div>
+</section>
+
+<div id="ventures"></div>
+
+<div class="pad"><div class="idx" id="idx"></div></div>
+<footer class="pad"><span>ORION multiverse</span><span>Guatemala City</span></footer>
+
+<script>
+{
+const V=[
+ {id:'pxp',n:'PXP Architecture',k:'Architecture',d:'Architecture without compromise. Feasibility, design, BIM documentation and construction oversight.',u:'https://www.pxparchitecture.com/',art:'grid'},
+ {id:'ori',n:'ORI',k:'Home care',d:'Maintenance, repairs and remodeling for homes and apartments, all under one contact.',u:'https://www.orihogar.com/',art:'dawn'},
+ {id:'citylab',n:'CityLab',k:'Urban data',d:'Urban Dynamics. An interactive map of Guatemala City for real estate, with zone boundaries, roads, schools, hospitals, malls and transit.',u:'https://orion-tech.io/citylab/',art:'city'},
+ {id:'cygnus',n:'Cygnus PM',k:'Project management',d:'Project management for everything the constellation builds.',art:'orbit',soon:1},
+ {id:'labs',n:'PXP Laboratories',k:'Research and development',d:'Research into new materials, methods and tools.',art:'planet',soon:1}
+];
+const esc=t=>String(t).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+let s=11;const r=()=>(s=(s*16807)%2147483647)/2147483647;
+const field=(n,h)=>Array.from({length:n},()=>`<circle cx="${(r()*1600)|0}" cy="${(r()*h)|0}" r="${(r()*1.1+.3).toFixed(2)}" fill="#fff" opacity="${(r()*.5+.1).toFixed(2)}"${r()>.9?` class="st" style="animation-delay:${(r()*5).toFixed(1)}s"`:''}/>`).join('');
+const shade='<linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></linearGradient>';
+const veil='<rect width="1600" height="1000" fill="url(#fade)"/>';
+
+/* hero: thin-line Orion */
+const O={m:[1130,170],b:[980,300],e:[1290,330],a:[1060,520],n:[1120,505],t:[1180,490],s:[1000,800],g:[1320,780]};
+const L=[['m','b'],['m','e'],['b','a'],['e','t'],['a','n'],['n','t'],['a','s'],['t','g']];
+document.getElementById('hero').innerHTML=`<defs>${shade}<radialGradient id="hz" cx=".7" cy=".5" r=".6"><stop offset="0" stop-color="#1b2433"/><stop offset="1" stop-color="#000"/></radialGradient></defs>
+<rect width="1600" height="1000" fill="url(#hz)"/>${field(220,1000)}
+<g stroke="#fff" stroke-opacity=".35" stroke-width="1">${L.map(([a,b])=>`<line x1="${O[a][0]}" y1="${O[a][1]}" x2="${O[b][0]}" y2="${O[b][1]}"/>`).join('')}</g>
+${Object.entries(O).map(([k,p])=>`<circle cx="${p[0]}" cy="${p[1]}" r="${'beg'.includes(k)?5:3.5}" fill="#fff"/>`).join('')}${veil}`;
+
+/* per-venture art, monochrome */
+const ART={
+ grid:()=>`<rect width="1600" height="1000" fill="#07090c"/>
+  <g stroke="#fff" stroke-opacity=".09">${Array.from({length:33},(_,i)=>`<line x1="${i*50}" y1="0" x2="${i*50}" y2="1000"/>`).join('')}${Array.from({length:21},(_,i)=>`<line x1="0" y1="${i*50}" x2="1600" y2="${i*50}"/>`).join('')}</g>
+  <g fill="none" stroke="#fff" stroke-width="1.5" stroke-opacity=".7"><path d="M900 820V360l220-120 260 120v460Z"/><path d="M1120 240v580M900 500h480M900 660h480"/><path d="M780 820h720"/></g>
+  <g fill="#fff" fill-opacity=".06"><path d="M1120 240l260 120v460h-260Z"/></g>`,
+ dawn:()=>`<defs><linearGradient id="dw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000"/><stop offset=".7" stop-color="#1a1414"/><stop offset="1" stop-color="#3a2a28"/></linearGradient></defs>
+  <rect width="1600" height="1000" fill="url(#dw)"/>${field(90,550)}
+  <g fill="#050505"><path d="M0 820 L420 700 L760 760 L1100 640 L1600 720 V1000 H0Z"/></g>
+  <g transform="translate(1050 520)" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.5"><path d="M0 120V40L90-20l90 60v80Z"/><rect x="70" y="60" width="40" height="60"/></g>
+  <rect x="1124" y="582" width="32" height="18" fill="#f3d9a4" opacity=".75"/>`,
+ city:()=>`<rect width="1600" height="1000" fill="#05070a"/>${field(60,400)}
+  <g fill="#0d1117" stroke="#fff" stroke-opacity=".25">${[[600,620,90],[700,520,70],[780,580,110],[900,420,80],[990,560,70],[1070,360,90],[1170,500,100],[1280,600,80],[1370,460,90],[1470,640,130]].map(([x,y,w])=>`<rect x="${x}" y="${y}" width="${w}" height="${1000-y}"/>`).join('')}</g>
+  <g fill="#fff">${Array.from({length:140},()=>{const x=600+r()*1000,y=420+r()*560;return r()>.55?`<rect x="${x|0}" y="${y|0}" width="4" height="4" opacity="${(r()*.5+.15).toFixed(2)}"/>`:''}).join('')}</g>`,
+ orbit:()=>`<rect width="1600" height="1000" fill="#000"/>${field(160,1000)}
+  <g fill="none" stroke="#fff" stroke-opacity=".22"><ellipse cx="1150" cy="480" rx="380" ry="120" transform="rotate(-18 1150 480)"/><ellipse cx="1150" cy="480" rx="250" ry="80" transform="rotate(-18 1150 480)"/></g>
+  <circle cx="1150" cy="480" r="9" fill="#fff"/><circle cx="1494" cy="370" r="4" fill="#fff"/>`,
+ planet:()=>`<defs><radialGradient id="pl" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#3b3f47"/><stop offset=".6" stop-color="#121417"/><stop offset="1" stop-color="#000"/></radialGradient></defs>
+  <rect width="1600" height="1000" fill="#000"/>${field(140,1000)}
+  <circle cx="1250" cy="1250" r="820" fill="url(#pl)"/><circle cx="1250" cy="1250" r="820" fill="none" stroke="#fff" stroke-opacity=".35"/>`
+};
+document.getElementById('ventures').innerHTML=V.map(v=>`<section class="panel pad" id="${v.id}">
+ <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${shade}</defs>${ART[v.art]()}${veil}</svg>
+ <div class="copy"><p class="kick">${esc(v.k)}${v.soon?' \u00b7 Coming soon':''}</p><h2>${esc(v.n)}</h2><p class="d">${esc(v.d)}</p>
+ ${v.soon?'<span class="btn off">Coming soon</span>':`<a class="btn" href="${esc(v.u)}">Visit ${esc(v.n)}</a>`}</div></section>`).join('');
+document.getElementById('navl').innerHTML=V.map(v=>`<li><a href="#${v.id}">${esc(v.n)}</a></li>`).join('');
+document.getElementById('idx').innerHTML=V.map(v=>v.soon?`<span><b>${esc(v.n)}</b><small>Coming soon</small></span>`:`<a href="${esc(v.u)}"><b>${esc(v.n)}</b><small>${esc(v.k)}</small></a>`).join('');
+}
+</script>
+</body>
 </html>
