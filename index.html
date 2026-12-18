@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ORION multiverse</title>
-<meta name="claude:search" content="A landing page for the ORION multiverse, a family of ventures. Black, minimal and full-bleed, with large type and one section per venture: PXP Architecture, ORI and CityLab link to their sites, and Cygnus PM and PXP Laboratories are marked as coming soon. A sober, aerospace-style company hub or portal page with a thin-line Orion constellation in the opening screen.">
+<meta name="claude:search" content="A landing page for the ORION multiverse, a family of ventures. Black, minimal and full-bleed, with large type and one section per venture: PXP Architecture, ORI and CityLab link to their sites, and Cygnus PM and PXP Laboratories are marked as coming soon. A sober, aerospace-style company hub or portal page with a thin-line Orion constellation in the opening screen and night photographs of a house and a cabin behind the architecture and home-care sections.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
 <style>
@@ -22,7 +22,9 @@ nav ul a{font-size:14px;text-decoration:none;color:var(--ink);opacity:.8}
 nav ul a:hover{opacity:1}
 @media(max-width:620px){nav ul{display:none}}
 .panel{position:relative;min-height:100vh;min-height:100svh;display:flex;align-items:flex-end;padding-block:120px clamp(48px,9vh,96px);overflow:hidden;border-bottom:1px solid #111}
-.panel>svg,.panel>.sky{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.panel>svg,.panel>img,.panel>.veil{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.panel>img{object-fit:cover}
+.veil{background:linear-gradient(90deg,#000b 0%,#0006 40%,#0000 65%),linear-gradient(#0000 45%,#000d 100%)}
 .copy{position:relative;z-index:1;max-width:560px}
 .kick{font-size:14px;color:var(--mute);margin:0 0 12px}
 h1,h2{font:600 clamp(38px,6vw,72px)/1.02 "Inter Tight",sans-serif;margin:0 0 18px;letter-spacing:-.01em}
@@ -66,8 +68,8 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;paddin
 <script>
 {
 const V=[
- {id:'pxp',n:'PXP Architecture',k:'Architecture',d:'Architecture without compromise. Feasibility, design, BIM documentation and construction oversight.',u:'https://www.pxparchitecture.com/',art:'grid'},
- {id:'ori',n:'ORI',k:'Home care',d:'Maintenance, repairs and remodeling for homes and apartments, all under one contact.',u:'https://www.orihogar.com/',art:'dawn'},
+ {id:'pxp',n:'PXP Architecture',k:'Architecture',d:'Architecture without compromise. Feasibility, design, BIM documentation and construction oversight.',u:'https://www.pxparchitecture.com/',art:'grid',img:'pxp',pos:'68% 50%',alt:'A folded concrete house under a night sky on a reflective tiled plain'},
+ {id:'ori',n:'ORI',k:'Home care',d:'Maintenance, repairs and remodeling for homes and apartments, all under one contact.',u:'https://www.orihogar.com/',art:'dawn',img:'ori',pos:'88% 60%',alt:'A small cabin with one lit window on dark hills at night'},
  {id:'citylab',n:'CityLab',k:'Urban data',d:'Urban Dynamics. An interactive map of Guatemala City for real estate, with zone boundaries, roads, schools, hospitals, malls and transit.',u:'https://orion-tech.io/citylab/',art:'city'},
  {id:'cygnus',n:'Cygnus PM',k:'Project management',d:'Project management for everything the constellation builds.',art:'orbit',soon:1},
  {id:'labs',n:'PXP Laboratories',k:'Research and development',d:'Research into new materials, methods and tools.',art:'planet',soon:1}
@@ -108,7 +110,7 @@ const ART={
   <circle cx="1250" cy="1250" r="820" fill="url(#pl)"/><circle cx="1250" cy="1250" r="820" fill="none" stroke="#fff" stroke-opacity=".35"/>`
 };
 document.getElementById('ventures').innerHTML=V.map(v=>`<section class="panel pad" id="${v.id}">
- <svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${shade}</defs>${ART[v.art]()}${veil}</svg>
+ ${v.img?`<img src="img/${v.img}_1920.webp" srcset="img/${v.img}_960.webp 960w, img/${v.img}_1920.webp 1920w" sizes="100vw" alt="${esc(v.alt)}" loading="lazy" decoding="async" style="object-position:${v.pos}"><div class="veil"></div>`:`<svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs>${shade}</defs>${ART[v.art]()}${veil}</svg>`}
  <div class="copy"><p class="kick">${esc(v.k)}${v.soon?' \u00b7 Coming soon':''}</p><h2>${esc(v.n)}</h2><p class="d">${esc(v.d)}</p>
  ${v.soon?'<span class="btn off">Coming soon</span>':`<a class="btn" href="${esc(v.u)}">Visit ${esc(v.n)}</a>`}</div></section>`).join('');
 document.getElementById('navl').innerHTML=V.map(v=>`<li><a href="#${v.id}">${esc(v.n)}</a></li>`).join('');
