@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CityLab · Urban Dynamics map · Guatemala City</title>
+    <script type="module" crossorigin src="./assets/index-BzMFURa0.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CZWrtYVk.css">
+    <link rel="stylesheet" href="./citylab-buildings.css">
+    <script type="module" src="./citylab-buildings.js"></script>
+  </head>
+  <body>
+    <div id="map"></div>
+
+    <div id="search" class="panel">
+      <input id="search-input" type="search" placeholder="Search places in Guatemala City…" autocomplete="off" />
+      <ul id="search-results" hidden></ul>
+    </div>
+
+    <div id="layers" class="panel">
+      <button id="layers-toggle" type="button" aria-expanded="true" aria-controls="layers-body">
+        <span>Map key</span>
+        <svg class="chevron" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div id="layers-body"><div id="layers-inner">
+      <div id="clearance" class="muted"></div>
+
+      <details class="tier" data-tier="1" open>
+        <summary><span class="tier-tag">Tier 1</span> Base map</summary>
+        <h2>Style</h2>
+        <label><input type="radio" name="basemap" value="streets" checked /> Streets</label>
+        <label><input type="radio" name="basemap" value="light" /> Light</label>
+        <label><input type="radio" name="basemap" value="satellite" /> Satellite</label>
+        <h2>3D</h2>
+        <label><input type="checkbox" id="toggle-terrain" /> 3D terrain</label>
+      </details>
+
+      <details class="tier" data-tier="2" open>
+        <summary><span class="tier-tag">Tier 2</span> Static data</summary>
+        <h2>Options</h2>
+        <label><input type="checkbox" id="toggle-3d" /> 3D buildings</label>
+        <label><input type="checkbox" id="toggle-hover" checked /> Hover metadata</label>
+        <h2>CityLab buildings</h2>
+        <div id="citylab-collections"></div>
+        <h2>Boundaries</h2>
+        <label><input type="checkbox" data-layer="municipios" checked /> <span class="swatch dash"></span> Municipios</label>
+        <label><input type="checkbox" data-layer="zonas" checked /> <span class="swatch thin"></span> Zonas</label>
+        <h2>Roads</h2>
+        <label><input type="checkbox" data-layer="roads" /> <span class="swatch road"></span> Major roads</label>
+        <h2>Places</h2>
+        <div id="poi-toggles"></div>
+      </details>
+
+      <details class="tier" data-tier="3" open>
+        <summary><span class="tier-tag">Tier 3</span> Live feeds</summary>
+        <div id="feed-toggles"></div>
+      </details>
+
+      <button id="reset-view" type="button">Reset to metro area</button>
+      </div></div>
+    </div>
+
+    <div id="coords" class="panel"></div>
+
+  </body>
+</html>
