@@ -245,7 +245,7 @@ function describe(site, options, facts, names) {
     'FILES',
     'site_3d.dxf: the 3D model, by layer',
     ...(has('site_2d.dxf') ? ['site_2d.dxf: flat linework at Z = 0, for plans'] : []),
-    ...(has('terrain_points.csv') ? ['terrain_points.csv: X,Y,Z ground points in meters, for a Revit toposolid (Create from Import, Specify Points File)'] : []),
+    ...(has('terrain_points.csv') ? ['terrain_points.csv: X,Y,Z ground points in meters, for a Revit toposolid (Toposolid, Create from Import)'] : []),
     '',
     'CONTENTS',
     ...Object.entries(facts.counts).map(([name, amount]) => `${name}: ${amount}`),
