@@ -1,0 +1,17 @@
+.citylab-list { margin: 2px 0 4px 22px; padding: 0; list-style: none; font-size: 12px; }
+.citylab-list:empty { display: none; }
+#layers .citylab-list button {
+  width: auto; margin: 0; padding: 1px 0; border: 0; background: none;
+  font: inherit; color: inherit; text-align: left; text-decoration: underline;
+  text-decoration-color: #d7261e; text-underline-offset: 2px; cursor: pointer;
+}
+.citylab-swatch { width: 10px; height: 10px; }
+.citylab-error { color: #b91c1c; }
+#citylab-tip {
+  position: absolute; top: 0; left: 0; z-index: 3; max-width: 260px; padding: 6px 9px;
+  background: #fff; border-radius: 6px; box-shadow: 0 2px 8px #0003;
+  font-size: 13px; pointer-events: none;
+}
+#citylab-tip .muted { font-size: 12px; }
+/* A CityLab building under the cursor wins over the map's own tooltip. */
+.citylab-hit #hover-tip { display: none; }
