@@ -1,7 +1,7 @@
 // Empty AutoCAD 2000 drawing in meters with the export layers, generated once with ezdxf 1.4.5.
 // dxf.js inserts the entities between HEAD and TAIL.
 export const MODEL_SPACE = '17';
-export const FIRST_HANDLE = 0x45;
+export const FIRST_HANDLE = 0x4A;
 export const HEAD = `  0
 SECTION
   2
@@ -449,7 +449,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461403.722372685
+2461404.1355208335
   9
 $TDUCREATE
  40
@@ -457,7 +457,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461403.722372685
+2461404.1355324076
   9
 $TDUUPDATE
  40
@@ -1319,7 +1319,7 @@ LAYER
 100
 AcDbSymbolTable
  70
-21
+26
   0
 LAYER
   5
@@ -1597,6 +1597,94 @@ AcDbSymbolTableRecord
 100
 AcDbLayerTableRecord
   2
+LOT
+ 70
+0
+ 62
+7
+  6
+Continuous
+370
+25
+390
+13
+  0
+LAYER
+  5
+3A
+330
+1
+100
+AcDbSymbolTableRecord
+100
+AcDbLayerTableRecord
+  2
+BLOCK
+ 70
+0
+ 62
+7
+  6
+Continuous
+370
+50
+390
+13
+  0
+LAYER
+  5
+3B
+330
+1
+100
+AcDbSymbolTableRecord
+100
+AcDbLayerTableRecord
+  2
+CURB
+ 70
+0
+ 62
+7
+  6
+Continuous
+370
+35
+390
+13
+  0
+LAYER
+  5
+3C
+330
+1
+100
+AcDbSymbolTableRecord
+100
+AcDbLayerTableRecord
+  2
+MEDIAN
+ 70
+0
+ 62
+8
+  6
+Continuous
+370
+25
+390
+13
+  0
+LAYER
+  5
+3D
+330
+1
+100
+AcDbSymbolTableRecord
+100
+AcDbLayerTableRecord
+  2
 WATER
  70
 0
@@ -1611,7 +1699,7 @@ Continuous
   0
 LAYER
   5
-3A
+3E
 330
 1
 100
@@ -1633,7 +1721,7 @@ Continuous
   0
 LAYER
   5
-3B
+3F
 330
 1
 100
@@ -1655,7 +1743,7 @@ Continuous
   0
 LAYER
   5
-3C
+40
 330
 1
 100
@@ -1677,7 +1765,7 @@ Continuous
   0
 LAYER
   5
-3D
+41
 330
 1
 100
@@ -1699,7 +1787,7 @@ Continuous
   0
 LAYER
   5
-3E
+42
 330
 1
 100
@@ -1721,7 +1809,29 @@ Continuous
   0
 LAYER
   5
-3F
+43
+330
+1
+100
+AcDbSymbolTableRecord
+100
+AcDbLayerTableRecord
+  2
+BUILDING-3D-HEIGHT-ESTIMATED
+ 70
+0
+ 62
+8
+  6
+Continuous
+370
+-3
+390
+13
+  0
+LAYER
+  5
+44
 330
 1
 100
@@ -1743,7 +1853,7 @@ Continuous
   0
 LAYER
   5
-40
+45
 330
 1
 100
@@ -1765,7 +1875,7 @@ Continuous
   0
 LAYER
   5
-41
+46
 330
 1
 100
@@ -1885,7 +1995,7 @@ ACAD
   0
 APPID
   5
-42
+47
 330
 3
 100
@@ -1899,7 +2009,7 @@ HATCHBACKGROUNDCOLOR
   0
 APPID
   5
-43
+48
 330
 3
 100
@@ -3182,7 +3292,7 @@ CREATED_BY_EZDXF
   3
 WRITTEN_BY_EZDXF
 350
-44
+49
   0
 DICTIONARYVAR
   5
@@ -3194,11 +3304,11 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-28T17:20:13.975918+00:00
+1.4.5 @ 2026-12-29T03:15:09.998845+00:00
   0
 DICTIONARYVAR
   5
-44
+49
 330
 2D
 100
@@ -3206,7 +3316,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-28T17:20:13.977335+00:00
+1.4.5 @ 2026-12-29T03:15:09.999982+00:00
   0
 ENDSEC
   0

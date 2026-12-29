@@ -14,7 +14,8 @@
 .site-actions { display: flex; gap: 8px; margin-top: 8px; }
 #site-export .site-download:not(:disabled) { border-color: #111; background: #111; color: #fff; }
 #site-export .site-clear { width: auto; padding: 7px 12px; }
-.site-status { margin: 8px 0 0; font-size: 12px; }
+.site-status, .site-credit { margin: 8px 0 0; font-size: 12px; }
+.site-credit { font-size: 11px; }
 .site-status:empty { display: none; }
 .site-status.site-error { color: #b91c1c; }
 .site-drawing, .site-drawing canvas { cursor: crosshair !important; touch-action: none !important; }

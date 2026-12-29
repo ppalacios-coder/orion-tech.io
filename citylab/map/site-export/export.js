@@ -1,15 +1,20 @@
 // Builds the site package: 3D and 2D drawings, terrain points and a description, in one ZIP file.
-import { ASSUMED_HEIGHT, clipLine, fromWorld, loadContext, ringArea } from './context.js';
+import { FLOOR_HEIGHT, chooseBuildings } from './buildings.js';
+import { CITY_CREDIT, loadCity } from './city.js';
+import { ASSUMED_HEIGHT, loadContext } from './context.js';
 import { Dxf } from './dxf.js';
 import { convexHull, toMesh } from './models.js';
 import { fromGtm, toGtm } from './projection.js';
 import { texturedMesh } from './glb.js';
 import { CREDIT, loadSatellite, worldFile } from './satellite.js';
+import { middleOf, overlaps, triangulate } from './shapes.js';
 import { buildGrid, contours, loadElevation } from './terrain.js';
-import { earcut, polygonClipping, strToU8, zipSync } from './vendor/geo-tools.min.js';
+import { clipLine, fromWorld, ringArea } from './tiles.js';
+import { strToU8, zipSync } from './vendor/geo-tools.min.js';
 
 const MARGIN = 250; // meters loaded around the site, for buildings that reach past its edge
 const DRAPE_STEP = 5;
+const SMALLEST_BUILDING = 4; // square meters
 
 /** A rectangle on the ground. Its own axes are u (right) and v (up) for a map turned by `bearing`. */
 export function createSite({ center, width, depth, bearing }) {
@@ -50,15 +55,17 @@ function bounds(site) {
 export async function exportSite(site, options, models = []) {
   const area = bounds(site);
   const needsContext = options.linework || options.objects;
-  const [heightAt, context, picture] = await Promise.all([
+  const [heightAt, context, city, picture] = await Promise.all([
     options.terrain ? loadElevation(area) : null,
     needsContext ? loadContext(area) : null,
+    // OpenStreetMap alone still makes a useful export when the city's maps do not answer.
+    needsContext ? loadCity(area).catch((error) => { console.error('CityLab: the city maps are not available', error); }) : null,
     options.satellite ? loadSatellite(site) : null,
   ]);
 
   const [flat, solid] = [new Dxf(), new Dxf()];
   const files = {};
-  const facts = { counts: {} };
+  const facts = { counts: {}, cityFailed: needsContext && !city, cityEmpty: city && !city.outlines.length && !city.buildings.length };
   const count = (name, amount = 1) => { facts.counts[name] = (facts.counts[name] ?? 0) + amount; };
 
   // Terrain. Without it, everything sits on a flat plane at 0.
@@ -100,19 +107,30 @@ export async function exportSite(site, options, models = []) {
   const drape = (points) => densify(points).map((point) => [...point, ground(point)]);
   const draw = (layer, points, closed = false) => {
     flat.polyline2d(layer, points, closed);
+    if (layer === 'BUILDING-FOOTPRINT' && options.objects) return; // the 3D building already shows it
     const draped = drape(closed ? [...points, points[0]] : points);
     solid.polyline3d(layer, closed ? draped.slice(0, -1) : draped, closed);
   };
   draw('SITE-BOUNDARY', site.corners, true);
 
   const place = (points) => points.map((point) => site.fromLngLat(fromWorld(point)));
+  const placeAll = (shapes = []) => shapes.map((shape) => ({ ...shape, rings: shape.rings.map(place) }));
   const insideSite = (points) => clipLine(points.map(site.toAxes), site.box).map((part) => part.map(site.fromAxes));
+  // Closed when the whole outline is on the site, and cut at the site boundary otherwise.
+  const drawOutline = (layer, ring) => {
+    if (ring.every(site.includes)) return draw(layer, ring, true);
+    for (const part of insideSite([...ring, ring[0]])) draw(layer, part);
+  };
 
   const shown = options.objects ? models.map((model) => placeModel(model, site, ground)).filter(({ at }) => site.includes(at)) : [];
-  const buildings = (context?.buildings ?? [])
-    .map(({ rings, ...building }) => ({ ...building, rings: rings.map(place) }))
-    .filter(({ rings }) => ringArea(rings[0]) > 1 && site.includes(middleOf(rings[0])))
-    .filter(({ rings }) => !shown.some(({ hull }) => overlaps(hull, rings)));
+  const onSite = placeAll(context?.buildings).filter(({ rings }) => site.includes(middleOf(rings[0])));
+  const cityOnSite = city && {
+    buildings: placeAll(city.buildings).filter(({ rings }) => site.includes(middleOf(rings[0]))),
+    floors2021: placeAll(city.floors2021),
+  };
+  const buildings = chooseBuildings(onSite, cityOnSite)
+    .filter(({ rings }) => ringArea(rings[0]) > SMALLEST_BUILDING)
+    .filter(({ rings }) => !shown.some(({ hull }) => overlaps([hull], rings)));
 
   if (options.linework) {
     for (const { layer, points } of context.lines) {
@@ -121,13 +139,13 @@ export async function exportSite(site, options, models = []) {
         count(layer === 'RAIL' || layer === 'WATER' || layer === 'LANDUSE' ? 'other lines' : 'street and path lines');
       }
     }
-    for (const { layer, rings } of context.areas) {
-      for (const ring of rings.map(place)) {
-        for (const part of insideSite([...ring, ring[0]])) {
-          draw(layer, part);
-          count('water, green and land use outlines');
-        }
-      }
+    for (const { layer, rings } of placeAll(context.areas)) {
+      for (const ring of rings) drawOutline(layer, ring);
+      if (rings[0].some(site.includes)) count('water, green and land use areas');
+    }
+    for (const { layer, rings } of placeAll(city?.outlines)) {
+      for (const ring of rings) drawOutline(layer, ring);
+      if (rings[0].some(site.includes)) count({ LOT: 'lots', BLOCK: 'blocks', CURB: 'curb outlines', MEDIAN: 'medians' }[layer]);
     }
     for (const { rings } of buildings) for (const ring of rings) draw('BUILDING-FOOTPRINT', ring, true);
     count('building footprints', buildings.length);
@@ -141,10 +159,12 @@ export async function exportSite(site, options, models = []) {
 
   if (options.objects) {
     for (const building of buildings) {
-      const assumed = building.height === ASSUMED_HEIGHT;
       const { vertices, faces } = extrude(building, ground);
-      solid.mesh(assumed ? 'BUILDING-3D-HEIGHT-ASSUMED' : 'BUILDING-3D', vertices, faces);
-      count(assumed ? '3D buildings with an assumed height' : '3D buildings with a mapped height');
+      solid.mesh(building.layer, vertices, faces);
+      count({
+        counted: '3D buildings with a floor count', mapped: '3D buildings with a mapped height',
+        estimated: '3D buildings with a height estimated from a range of floors', assumed: '3D buildings with an assumed height',
+      }[building.kind]);
     }
     for (const { collection, vertices, faces } of shown) {
       solid.mesh(collection === 'pxp' ? 'MODEL-PXP' : 'MODEL-UFM', vertices, faces);
@@ -155,17 +175,11 @@ export async function exportSite(site, options, models = []) {
   if (options.terrain || needsContext) files['site_3d.dxf'] = solid.toString();
   if (options.linework || options.terrain) files['site_2d.dxf'] = flat.toString();
   files['README.txt'] = describe(site, options, facts, Object.keys(files));
+  const largest = Math.max(...Object.values(files).map(({ length: size }) => size));
   const zip = zipSync(Object.fromEntries(Object.entries(files).map(([name, content]) => [name, typeof content === 'string' ? strToU8(content) : content])));
-  return { blob: new Blob([zip], { type: 'application/zip' }), name: fileName(site), counts: facts.counts };
+  return { blob: new Blob([zip], { type: 'application/zip' }), name: fileName(site), counts: facts.counts, cityFailed: facts.cityFailed, cityEmpty: facts.cityEmpty, largest };
 }
 
-// A model replaces the map buildings it stands on, but not neighbors that only share a wall with it.
-function overlaps(hull, rings) {
-  const shared = polygonClipping.intersection([hull], rings).reduce((sum, [ring]) => sum + ringArea(ring), 0);
-  return shared > 0.1 * Math.min(ringArea(hull), ringArea(rings[0]));
-}
-
-const middleOf = (ring) => [0, 1].map((axis) => ring.reduce((sum, point) => sum + point[axis], 0) / ring.length);
 const distance = ([ax, ay], [bx, by]) => Math.hypot(bx - ax, by - ay);
 const length = (points) => points.reduce((sum, point, i) => (i ? sum + distance(points[i - 1], point) : 0), 0);
 
@@ -196,7 +210,6 @@ function extrude({ rings, height, base }, ground) {
   const bottom = base > 0 ? average + base : outline.reduce((a, b) => Math.min(a, b));
   const top = average + height;
   const corners = rings.flat();
-  const holes = rings.slice(1).map((_, i) => rings.slice(0, i + 1).flat().length);
   const total = corners.length;
   const vertices = [...corners.map((point) => [...point, bottom]), ...corners.map((point) => [...point, top])];
 
@@ -213,7 +226,7 @@ function extrude({ rings, height, base }, ground) {
     }
     start += ring.length;
   }
-  const triangles = earcut(corners.flat(), holes);
+  const triangles = triangulate(rings);
   for (let i = 0; i < triangles.length; i += 3) {
     let cap = triangles.slice(i, i + 3);
     if (signedArea(cap.map((k) => corners[k])) < 0) cap = cap.reverse();
@@ -243,6 +256,7 @@ const fileName = ({ center: [lng, lat], width, depth }) => `citylab-site_${lat.t
 function describe(site, options, facts, names) {
   const [lng, lat] = site.toLngLat([0, 0]);
   const { picture } = facts;
+  const needsCity = (options.linework || options.objects) && !facts.cityFailed && !facts.cityEmpty;
   const has = (name) => names.includes(name);
   const lines = [
     'CITYLAB SITE EXPORT',
@@ -277,9 +291,21 @@ function describe(site, options, facts, names) {
       '- Terrain comes from satellite radar (SRTM, about 30 m between measurements). It can include trees and roofs. The finer grid and the contours are interpolated.',
       '- The live map draws terrain 1.5 times steeper than it is. This export uses true heights.',
     ] : []),
-    ...(options.linework ? ['- Streets are center lines. The map has no curbs, lot lines or property boundaries.'] : []),
-    ...(options.linework || options.objects ? ['- Outlines are rounded to about 0.6 m. Buildings are included whole when their center is inside the site.'] : []),
-    ...(options.objects ? [`- Buildings on BUILDING-3D-HEIGHT-ASSUMED are ${ASSUMED_HEIGHT} m high in the map data, which is also its default when nobody has mapped a height. Check them before use.`] : []),
+    ...(facts.cityFailed ? ['- The maps of the Municipalidad de Guatemala did not answer, so this export has no lots or curbs, and its buildings come from OpenStreetMap only.'] : []),
+    ...(facts.cityEmpty ? ['- This site is outside the maps of the Municipalidad de Guatemala, so it has no lots or curbs, and its buildings come from OpenStreetMap only.'] : []),
+    ...(options.linework && needsCity ? [
+      '- LOT, BLOCK, MEDIAN and CURB come from the web maps of the Municipalidad de Guatemala, which cover that municipality only. They are reference lines, not a legal boundary or a survey. Curbs are from its 2021 map.',
+      '- Curves are made of short straight segments.',
+    ] : []),
+    ...(options.linework ? ['- The ROAD layers are street center lines from OpenStreetMap.'] : []),
+    ...(options.linework || options.objects ? ['- OpenStreetMap outlines are rounded to about 0.6 m. Buildings are included whole when their center is inside the site.'] : []),
+    ...(options.objects && needsCity ? [
+      `- Heights from floors use ${FLOOR_HEIGHT} m per floor. The city's map counts 1, 2 and 3 floors, and gives a range above that.`,
+      '- BUILDING-3D-HEIGHT-ESTIMATED: the middle of that range of floors, unless OpenStreetMap has a height. A tower can be off by many floors.',
+    ] : []),
+    ...(options.objects ? [
+      `- BUILDING-3D-HEIGHT-ASSUMED: ${ASSUMED_HEIGHT} m, the OpenStreetMap tiles' default when nobody has mapped a height. Check both layers before use.`,
+    ] : []),
     ...(picture ? [
       picture.capture
         ? `- Satellite image at the center of the site: taken ${picture.capture.date}, ${picture.capture.resolution} m per pixel at the source, position good to about ${picture.capture.accuracy} m. It can sit a few meters off the streets and outlines.`
@@ -289,6 +315,7 @@ function describe(site, options, facts, names) {
     '',
     'CREDITS (keep with any published drawing)',
     ...(options.linework || options.objects ? ['Map data (c) OpenStreetMap contributors, ODbL, openstreetmap.org/copyright. Tiles: OpenFreeMap, (c) OpenMapTiles.'] : []),
+    ...(needsCity ? [`Lots, blocks, curbs, medians and building floors: ${CITY_CREDIT}. The source maps state no license: ask DIGM before publishing or reselling this data.`] : []),
     ...(options.terrain ? ['Terrain: AWS Terrain Tiles (Mapzen), SRTM courtesy of the U.S. Geological Survey.'] : []),
     ...(picture ? [
       `Satellite image: ${CREDIT}.`,

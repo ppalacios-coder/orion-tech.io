@@ -15,7 +15,7 @@ const PANEL = `
       <label>Depth <input name="depth" type="number" min="${MIN_SIDE}" max="${MAX_SIDE}" step="any" inputmode="decimal"> m</label>
     </div>
     <label><input name="terrain" type="checkbox" checked> Terrain and contours</label>
-    <label><input name="linework" type="checkbox" checked> Site linework</label>
+    <label><input name="linework" type="checkbox" checked> Lots, curbs and linework</label>
     <label><input name="objects" type="checkbox" checked> 3D buildings</label>
     <label><input name="satellite" type="checkbox"> Satellite image</label>
     <label class="site-row">Contour every
@@ -27,6 +27,7 @@ const PANEL = `
       <button type="button" class="site-clear" disabled>Clear</button>
     </div>
     <p class="site-status muted" role="status"></p>
+    <p class="site-credit muted">Lots, curbs and floors: Municipalidad de Guatemala (DIGM). Reference only, not a legal boundary.</p>
   </div>`;
 const HINT = 'Draw a rectangle, or type a width and depth to place one in the middle of the view.';
 
@@ -179,13 +180,18 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
     say('Preparing the files…');
     try {
       const options = { terrain: terrain.checked, linework: linework.checked, objects: objects.checked, satellite: satellite.checked, interval: Number(interval.value), fromZero: fromZero.checked };
-      const { blob, name, counts } = await exportSite(site, options, options.objects ? await getModels() : []);
+      const { blob, name, counts, cityFailed, cityEmpty, largest } = await exportSite(site, options, options.objects ? await getModels() : []);
       const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-      const assumed = counts['3D buildings with an assumed height'];
-      const mapped = counts['3D buildings with a mapped height'] ?? 0;
-      say(assumed ? `Downloaded. ${assumed} of ${assumed + mapped} buildings have an assumed height of 5 m, on their own layer.` : 'Downloaded.');
+      const unsure = (counts['3D buildings with an assumed height'] ?? 0) + (counts['3D buildings with a height estimated from a range of floors'] ?? 0);
+      say([
+        'Downloaded.',
+        cityFailed && 'The city maps did not answer, so there are no lots or curbs.',
+        cityEmpty && 'This site is outside the city maps, so there are no lots or curbs.',
+        largest > 150e6 && `The 3D drawing is ${Math.round(largest / 1e6)} MB once unzipped. Draw a smaller site if your program is slow.`,
+        unsure && `${unsure} building parts have an estimated or assumed height, on their own layers.`,
+      ].filter(Boolean).join(' '));
     } catch (error) {
       console.error('CityLab: site export failed', error);
       say('The export failed. Check your connection and try again.', true);

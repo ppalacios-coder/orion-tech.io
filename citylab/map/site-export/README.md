@@ -16,7 +16,7 @@ The rectangle follows the rotation of the map. Each side can be 20 m to 3 km.
 
 ## How it works
 
-- `site-export.js`: panel and drawing. `export.js`: builds the files. `context.js`: OpenStreetMap vector tiles. `terrain.js`: elevation and contours. `satellite.js`: Esri World Imagery, cut to the rectangle. `glb.js`: textured ground. `models.js`: PXP and UFM models. `projection.js`: GTM. `dxf.js`: DXF writer.
+- `site-export.js`: panel and drawing. `export.js`: builds the files. `context.js`: OpenStreetMap vector tiles. `city.js`: lots, blocks, curbs, medians and buildings from the city's maps. `buildings.js`: picks one outline and height per building from both. `tiles.js`: reads vector tiles and joins the shapes that a tile edge cuts. `shapes.js`: polygon helpers. `terrain.js`: elevation and contours. `satellite.js`: Esri World Imagery, cut to the rectangle. `glb.js`: textured ground. `models.js`: PXP and UFM models. `projection.js`: GTM. `dxf.js`: DXF writer.
 - The data is read from the same tile servers as the map, not from the screen, so the zoom, the base style and the layers switched on do not change the result. The exception is the PXP and UFM models, which are exported only while their switch is on.
 - `dxf-template.js` is an empty drawing with the layers, generated with ezdxf.
 - `vendor/geo-tools.min.js` is an esbuild bundle of `@mapbox/vector-tile` 3.0.0, `pbf` 5.2.1, `earcut` 3.3.0, `polygon-clipping` 0.15.7 and `fflate` 0.8.4.
@@ -24,6 +24,9 @@ The rectangle follows the rotation of the map. Each side can be 20 m to 3 km.
 ## Limits
 
 - Terrain is SRTM, about 30 m between measurements. It is for context, not a survey.
-- The tiles give 5 m to every building with no mapped height, so 5 m buildings go on the layer `BUILDING-3D-HEIGHT-ASSUMED`.
-- Streets are center lines. There are no curbs, lots or property boundaries in the data.
+- Lots, blocks, medians and buildings (`MapaBaseDatosAbiertosV1`) and curbs (`MAPA_BASE_2021`) come from the public web maps of the Dirección de Información Geográfica Municipal (DIGM), Municipalidad de Guatemala. They cover that municipality only, state no license, and are not a legal boundary. Without them the export uses OpenStreetMap alone and says so.
+- The city's map counts 1, 2 and 3 floors, taken as 3 m each. From 4 floors it gives a range, so those buildings use the OpenStreetMap height if there is one, or go on the layer `BUILDING-3D-HEIGHT-ESTIMATED`.
+- The OpenStreetMap tiles give 5 m to every building with no mapped height, so 5 m buildings go on the layer `BUILDING-3D-HEIGHT-ASSUMED`.
+- The `ROAD` layers are center lines. Curves are short straight segments.
+- A dense 3 km site makes a 3D drawing of about 300 MB.
 - The satellite image is a static map image from Esri. Internal work and client presentations are allowed with the credit; [other uses need Esri's permission](https://doc.esri.com/en/arcgis-online/latest/reference/static-maps.html). At most 4096 pixels per side.
