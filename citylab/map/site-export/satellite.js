@@ -1,5 +1,5 @@
 // One satellite picture of the site, cut and turned to its rectangle.
-import { WORLD, toWorld } from './context.js';
+import { WORLD, toWorld } from './tiles.js';
 
 const SERVICE = 'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer';
 const FINEST_PIXEL = 0.3; // meters, about the sharpest the imagery gets in Guatemala City
