@@ -17,6 +17,7 @@ const PANEL = `
     <label><input name="terrain" type="checkbox" checked> Terrain and contours</label>
     <label><input name="linework" type="checkbox" checked> Site linework</label>
     <label><input name="objects" type="checkbox" checked> 3D buildings</label>
+    <label><input name="satellite" type="checkbox"> Satellite image</label>
     <label class="site-row">Contour every
       <select name="interval"><option value="1">1 m</option><option value="2">2 m</option><option value="5" selected>5 m</option><option value="10">10 m</option></select>
     </label>
@@ -36,7 +37,7 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
   document.body.append(panel);
   const find = (selector) => panel.querySelector(selector);
   const [toggle, body, draw, download, clear, status] = ['.site-toggle', '#site-body', '.site-draw', '.site-download', '.site-clear', '.site-status'].map(find);
-  const { width, depth, terrain, linework, objects, interval, fromZero } = panel.elements;
+  const { width, depth, terrain, linework, objects, satellite, interval, fromZero } = panel.elements;
   const canvas = map.getCanvasContainer();
   let site = null;
   let start = null; // the first corner, while dragging
@@ -48,7 +49,7 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
   };
 
   function refresh() {
-    const chosen = terrain.checked || linework.checked || objects.checked;
+    const chosen = terrain.checked || linework.checked || objects.checked || satellite.checked;
     download.disabled = busy || !site || !chosen;
     clear.disabled = busy || !site;
     interval.disabled = fromZero.disabled = !terrain.checked;
@@ -177,7 +178,7 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
     refresh();
     say('Preparing the files…');
     try {
-      const options = { terrain: terrain.checked, linework: linework.checked, objects: objects.checked, interval: Number(interval.value), fromZero: fromZero.checked };
+      const options = { terrain: terrain.checked, linework: linework.checked, objects: objects.checked, satellite: satellite.checked, interval: Number(interval.value), fromZero: fromZero.checked };
       const { blob, name, counts } = await exportSite(site, options, options.objects ? await getModels() : []);
       const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
       link.click();

@@ -4,7 +4,7 @@ import { PbfReader, VectorTile, classifyRings, polygonClipping } from './vendor/
 const SOURCE = 'https://tiles.openfreemap.org/planet';
 const ZOOM = 14;
 const EXTENT = 4096;
-const WORLD = EXTENT * 2 ** ZOOM;
+export const WORLD = EXTENT * 2 ** ZOOM;
 
 const ROAD_LAYERS = {
   motorway: 'ROAD-PRIMARY', trunk: 'ROAD-PRIMARY', primary: 'ROAD-PRIMARY',

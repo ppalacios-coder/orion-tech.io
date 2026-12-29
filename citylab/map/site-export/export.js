@@ -3,6 +3,8 @@ import { ASSUMED_HEIGHT, clipLine, fromWorld, loadContext, ringArea } from './co
 import { Dxf } from './dxf.js';
 import { convexHull, toMesh } from './models.js';
 import { fromGtm, toGtm } from './projection.js';
+import { texturedMesh } from './glb.js';
+import { CREDIT, loadSatellite, worldFile } from './satellite.js';
 import { buildGrid, contours, loadElevation } from './terrain.js';
 import { earcut, polygonClipping, strToU8, zipSync } from './vendor/geo-tools.min.js';
 
@@ -44,13 +46,14 @@ function bounds(site) {
   return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
 }
 
-/** options: { terrain, linework, objects, interval, fromZero }; models: loadedBuildings() from the map. */
+/** options: { terrain, linework, objects, satellite, interval, fromZero }; models: loadedBuildings() from the map. */
 export async function exportSite(site, options, models = []) {
   const area = bounds(site);
   const needsContext = options.linework || options.objects;
-  const [heightAt, context] = await Promise.all([
+  const [heightAt, context, picture] = await Promise.all([
     options.terrain ? loadElevation(area) : null,
     needsContext ? loadContext(area) : null,
+    options.satellite ? loadSatellite(site) : null,
   ]);
 
   const [flat, solid] = [new Dxf(), new Dxf()];
@@ -60,6 +63,7 @@ export async function exportSite(site, options, models = []) {
 
   // Terrain. Without it, everything sits on a flat plane at 0.
   let ground = () => 0;
+  let surface = { vertices: site.corners.map((corner) => [...corner, 0]), faces: [[0, 1, 2], [0, 2, 3]] };
   if (options.terrain) {
     const real = buildGrid(site, (point) => heightAt(site.toLngLat(point)));
     const heights = real.vertices.map((vertex) => vertex[2]);
@@ -69,6 +73,7 @@ export async function exportSite(site, options, models = []) {
     facts.datum = options.fromZero ? Math.floor(facts.low) : 0;
     const vertices = real.vertices.map(([x, y, z]) => [x, y, z - facts.datum]);
     ground = (point) => real.surface(point) - facts.datum;
+    surface = { vertices, faces: real.faces };
     solid.mesh('TERRAIN-MESH', vertices, real.faces);
     files['terrain_points.csv'] = vertices.map((vertex) => vertex.map((value) => value.toFixed(3)).join()).join('\r\n');
     for (const { level, points, closed } of contours(real, options.interval)) {
@@ -79,6 +84,17 @@ export async function exportSite(site, options, models = []) {
       if (major) label(flat, layer, points, String(level), 2, 40);
       count('contour lines');
     }
+  }
+
+  if (picture) {
+    facts.picture = picture;
+    files['satellite.jpg'] = picture.jpeg;
+    files['satellite.jgw'] = worldFile(site, picture);
+    const onImage = (point) => {
+      const [u, v] = site.toAxes(point);
+      return [u / site.width + 0.5, 0.5 - v / site.depth];
+    };
+    files['terrain_satellite.glb'] = texturedMesh({ ...surface, uvs: surface.vertices.map(onImage), jpeg: picture.jpeg });
   }
 
   const drape = (points) => densify(points).map((point) => [...point, ground(point)]);
@@ -136,10 +152,10 @@ export async function exportSite(site, options, models = []) {
     }
   }
 
-  files['site_3d.dxf'] = solid.toString();
+  if (options.terrain || needsContext) files['site_3d.dxf'] = solid.toString();
   if (options.linework || options.terrain) files['site_2d.dxf'] = flat.toString();
   files['README.txt'] = describe(site, options, facts, Object.keys(files));
-  const zip = zipSync(Object.fromEntries(Object.entries(files).map(([name, content]) => [name, strToU8(content)])));
+  const zip = zipSync(Object.fromEntries(Object.entries(files).map(([name, content]) => [name, typeof content === 'string' ? strToU8(content) : content])));
   return { blob: new Blob([zip], { type: 'application/zip' }), name: fileName(site), counts: facts.counts };
 }
 
@@ -226,6 +242,7 @@ const fileName = ({ center: [lng, lat], width, depth }) => `citylab-site_${lat.t
 
 function describe(site, options, facts, names) {
   const [lng, lat] = site.toLngLat([0, 0]);
+  const { picture } = facts;
   const has = (name) => names.includes(name);
   const lines = [
     'CITYLAB SITE EXPORT',
@@ -243,9 +260,14 @@ function describe(site, options, facts, names) {
     ] : ['No terrain: everything sits on a flat plane at Z = 0']),
     '',
     'FILES',
-    'site_3d.dxf: the 3D model, by layer',
+    ...(has('site_3d.dxf') ? ['site_3d.dxf: the 3D model, by layer'] : []),
     ...(has('site_2d.dxf') ? ['site_2d.dxf: flat linework at Z = 0, for plans'] : []),
     ...(has('terrain_points.csv') ? ['terrain_points.csv: X,Y,Z ground points in meters, for a Revit toposolid (Toposolid, Create from Import)'] : []),
+    ...(picture ? [
+      'terrain_satellite.glb: the ground with the satellite image already on it, in the same position as site_3d.dxf',
+      `satellite.jpg: the image alone, ${picture.columns} x ${picture.rows} pixels. It covers the site rectangle exactly: ${site.width} m wide, ${site.depth} m deep`,
+      'satellite.jgw: position of the image in drawing coordinates, for programs that read world files',
+    ] : []),
     '',
     'CONTENTS',
     ...Object.entries(facts.counts).map(([name, amount]) => `${name}: ${amount}`),
@@ -258,10 +280,20 @@ function describe(site, options, facts, names) {
     ...(options.linework ? ['- Streets are center lines. The map has no curbs, lot lines or property boundaries.'] : []),
     ...(options.linework || options.objects ? ['- Outlines are rounded to about 0.6 m. Buildings are included whole when their center is inside the site.'] : []),
     ...(options.objects ? [`- Buildings on BUILDING-3D-HEIGHT-ASSUMED are ${ASSUMED_HEIGHT} m high in the map data, which is also its default when nobody has mapped a height. Check them before use.`] : []),
+    ...(picture ? [
+      picture.capture
+        ? `- Satellite image at the center of the site: taken ${picture.capture.date}, ${picture.capture.resolution} m per pixel at the source, position good to about ${picture.capture.accuracy} m. It can sit a few meters off the streets and outlines.`
+        : '- The satellite image can sit several meters off the streets and outlines.',
+      `- The image here has ${picture.pixel.toFixed(2)} m pixels. Roofs lean away from the camera and walls are not shown.`,
+    ] : []),
     '',
     'CREDITS (keep with any published drawing)',
     ...(options.linework || options.objects ? ['Map data (c) OpenStreetMap contributors, ODbL, openstreetmap.org/copyright. Tiles: OpenFreeMap, (c) OpenMapTiles.'] : []),
     ...(options.terrain ? ['Terrain: AWS Terrain Tiles (Mapzen), SRTM courtesy of the U.S. Geological Survey.'] : []),
+    ...(picture ? [
+      `Satellite image: ${CREDIT}.`,
+      'Esri allows its map images in internal work and in presentations or reports for a client, with this credit on or near the image. Other uses, such as reselling the image, need permission from Esri.',
+    ] : []),
   ];
   return lines.join('\r\n');
 }
