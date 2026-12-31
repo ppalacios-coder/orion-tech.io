@@ -54,7 +54,7 @@ function bounds(site, lot) {
 
 /**
  * options: { terrain, linework, objects, satellite, interval, fromZero, lot }
- * lot: { rings: [[lng, lat]], zone, source } marked on the map, or null; models: loadedBuildings() from the map.
+ * lot: { rings: [[lng, lat]], zone, source, byHand, note } marked on the map, or null; models: loadedBuildings() from the map.
  */
 export async function exportSite(site, options, models = []) {
   const area = bounds(site, options.lot);
@@ -290,7 +290,9 @@ function describeLot(site, lot, facts) {
     `Center: X ${x.toFixed(1)}, Y ${y.toFixed(1)} in the drawings`,
     ...(facts.inside ? [] : ['The lot reaches past the site rectangle. LOT-SELECTED has it whole; LOT is cut at the edge']),
     `POT zone: ${lot.zone || 'unknown'}`,
-    `POT zone source: ${lot.zone ? `${lot.source || 'not given'} (entered by hand, not checked by this tool)` : 'none. The city publishes no zone data that this tool can read'}`,
+    `POT zone source: ${lot.zone ? `${lot.source || 'not given'}${lot.byHand ? ' (entered by hand, not checked by this tool)' : ''}` : 'none'}`,
+    ...(lot.note ? [`POT zone note: ${lot.note}`] : []),
+    ...(lot.zone && !lot.byHand ? ['POT zone status: not official. Confirm it with the Municipalidad de Guatemala before relying on it'] : []),
     `Lot outline source: ${CITY_CREDIT}. Not a legal boundary or a survey`,
   ];
 }
