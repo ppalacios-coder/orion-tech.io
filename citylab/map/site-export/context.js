@@ -1,5 +1,5 @@
 // Streets, buildings, water and green areas from the map's own OpenStreetMap vector tiles.
-import { clipLine, cutToTile, fetchTile, joinParts, loadTiles, mercatorGrid } from './tiles.js';
+import { clipLine, cutToTile, joinParts, loadTiles, mercatorGrid } from './tiles.js';
 
 const SOURCE = 'https://tiles.openfreemap.org/planet';
 const ZOOM = 14;
@@ -35,7 +35,7 @@ export async function loadContext(area) {
   const response = await fetch(SOURCE);
   if (!response.ok) throw new Error(`Map data: HTTP ${response.status}`);
   const { tiles: [template] } = await response.json();
-  const tiles = await loadTiles(area, mercatorGrid(ZOOM), (x, y) => fetchTile(template.replace('{z}', ZOOM).replace('{x}', x).replace('{y}', y)));
+  const tiles = await loadTiles(area, mercatorGrid(ZOOM), (x, y) => template.replace('{z}', ZOOM).replace('{x}', x).replace('{y}', y));
 
   const [lines, names, areas, buildings] = [[], [], [], []];
   for (const tile of tiles) {
