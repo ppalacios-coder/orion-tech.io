@@ -1,7 +1,7 @@
 // Empty AutoCAD 2000 drawing in meters with the export layers, generated once with ezdxf 1.4.5.
 // dxf.js inserts the entities between HEAD and TAIL.
 export const MODEL_SPACE = '17';
-export const FIRST_HANDLE = 0x4A;
+export const FIRST_HANDLE = 0x4B;
 export const HEAD = `  0
 SECTION
   2
@@ -449,7 +449,7 @@ $SKPOLY
   9
 $TDCREATE
  40
-2461404.1355208335
+2461406.5471064816
   9
 $TDUCREATE
  40
@@ -457,7 +457,7 @@ $TDUCREATE
   9
 $TDUPDATE
  40
-2461404.1355324076
+2461406.5471064816
   9
 $TDUUPDATE
  40
@@ -1319,7 +1319,7 @@ LAYER
 100
 AcDbSymbolTable
  70
-26
+27
   0
 LAYER
   5
@@ -1619,6 +1619,28 @@ AcDbSymbolTableRecord
 100
 AcDbLayerTableRecord
   2
+LOT-SELECTED
+ 70
+0
+ 62
+1
+  6
+Continuous
+370
+70
+390
+13
+  0
+LAYER
+  5
+3B
+330
+1
+100
+AcDbSymbolTableRecord
+100
+AcDbLayerTableRecord
+  2
 BLOCK
  70
 0
@@ -1633,7 +1655,7 @@ Continuous
   0
 LAYER
   5
-3B
+3C
 330
 1
 100
@@ -1655,7 +1677,7 @@ Continuous
   0
 LAYER
   5
-3C
+3D
 330
 1
 100
@@ -1677,7 +1699,7 @@ Continuous
   0
 LAYER
   5
-3D
+3E
 330
 1
 100
@@ -1699,7 +1721,7 @@ Continuous
   0
 LAYER
   5
-3E
+3F
 330
 1
 100
@@ -1721,7 +1743,7 @@ Continuous
   0
 LAYER
   5
-3F
+40
 330
 1
 100
@@ -1743,7 +1765,7 @@ Continuous
   0
 LAYER
   5
-40
+41
 330
 1
 100
@@ -1765,7 +1787,7 @@ Continuous
   0
 LAYER
   5
-41
+42
 330
 1
 100
@@ -1787,7 +1809,7 @@ Continuous
   0
 LAYER
   5
-42
+43
 330
 1
 100
@@ -1809,7 +1831,7 @@ Continuous
   0
 LAYER
   5
-43
+44
 330
 1
 100
@@ -1831,7 +1853,7 @@ Continuous
   0
 LAYER
   5
-44
+45
 330
 1
 100
@@ -1853,7 +1875,7 @@ Continuous
   0
 LAYER
   5
-45
+46
 330
 1
 100
@@ -1875,7 +1897,7 @@ Continuous
   0
 LAYER
   5
-46
+47
 330
 1
 100
@@ -1995,7 +2017,7 @@ ACAD
   0
 APPID
   5
-47
+48
 330
 3
 100
@@ -2009,7 +2031,7 @@ HATCHBACKGROUNDCOLOR
   0
 APPID
   5
-48
+49
 330
 3
 100
@@ -3292,7 +3314,7 @@ CREATED_BY_EZDXF
   3
 WRITTEN_BY_EZDXF
 350
-49
+4A
   0
 DICTIONARYVAR
   5
@@ -3304,11 +3326,11 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-29T03:15:09.998845+00:00
+1.4.5 @ 2026-12-31T13:07:50.381300+00:00
   0
 DICTIONARYVAR
   5
-49
+4A
 330
 2D
 100
@@ -3316,7 +3338,7 @@ DictionaryVariables
 280
 0
   1
-1.4.5 @ 2026-12-29T03:15:09.999982+00:00
+1.4.5 @ 2026-12-31T13:07:50.382534+00:00
   0
 ENDSEC
   0

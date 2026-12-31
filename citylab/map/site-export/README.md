@@ -11,8 +11,14 @@ Adds an "Export site" panel to the CityLab map. Draw a rectangle (or type its wi
 | `satellite.jpg`, `satellite.jgw` | Optional: the image alone, cut to the rectangle, and its position |
 | `README.txt` | Coordinates, contents, accuracy and credits of that export |
 
-Drawings are in meters, with X east and Y north, around a whole-meter GTM point (ESRI:103598) given in `README.txt`.
+Drawings are in meters, with X east and Y north, around a whole-meter GTM point (ESRI:103598) given in `README.txt`, which also says how to place them in UTM 15N (EPSG:32615).
 The rectangle follows the rotation of the map. Each side can be 20 m to 3 km.
+
+## Marked lot
+
+"Mark a lot" picks one lot of the city's map. The export then has it whole and closed on the layer `LOT-SELECTED`, in both drawings, and still on `LOT` with the others. `README.txt` gives its area, its POT zone and the source of that zone. The city publishes no zone data by lot that this tool can read, so the zone is chosen by hand and is `unknown` until then.
+
+Other programs read these files (ORION reads the drawings, the terrain points and `README.txt`). Add layers, columns and lines if needed, but do not rename the existing ones.
 
 ## How it works
 

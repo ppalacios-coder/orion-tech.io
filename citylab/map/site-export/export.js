@@ -4,7 +4,7 @@ import { CITY_CREDIT, loadCity } from './city.js';
 import { ASSUMED_HEIGHT, loadContext } from './context.js';
 import { Dxf } from './dxf.js';
 import { convexHull, toMesh } from './models.js';
-import { fromGtm, toGtm } from './projection.js';
+import { fromGtm, toGtm, toUtm } from './projection.js';
 import { texturedMesh } from './glb.js';
 import { CREDIT, loadSatellite, worldFile } from './satellite.js';
 import { middleOf, overlaps, triangulate } from './shapes.js';
@@ -41,19 +41,23 @@ export function createSite({ center, width, depth, bearing }) {
   return site;
 }
 
-function bounds(site) {
-  const xs = site.corners.map(([x]) => x);
-  const ys = site.corners.map(([, y]) => y);
+function bounds(site, lot) {
+  const points = [...site.corners, ...(lot?.rings[0] ?? []).map(site.fromLngLat)];
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
   const [left, right] = [Math.min(...xs) - MARGIN, Math.max(...xs) + MARGIN];
   const [low, high] = [Math.min(...ys) - MARGIN, Math.max(...ys) + MARGIN];
-  const points = [[left, low], [right, low], [right, high], [left, high]].map(site.toLngLat);
-  const [lngs, lats] = [0, 1].map((axis) => points.map((point) => point[axis]));
+  const corners = [[left, low], [right, low], [right, high], [left, high]].map(site.toLngLat);
+  const [lngs, lats] = [0, 1].map((axis) => corners.map((point) => point[axis]));
   return [Math.min(...lngs), Math.min(...lats), Math.max(...lngs), Math.max(...lats)];
 }
 
-/** options: { terrain, linework, objects, satellite, interval, fromZero }; models: loadedBuildings() from the map. */
+/**
+ * options: { terrain, linework, objects, satellite, interval, fromZero, lot }
+ * lot: { rings: [[lng, lat]], zone, source } marked on the map, or null; models: loadedBuildings() from the map.
+ */
 export async function exportSite(site, options, models = []) {
-  const area = bounds(site);
+  const area = bounds(site, options.lot);
   const needsContext = options.linework || options.objects;
   const [heightAt, context, city, picture] = await Promise.all([
     options.terrain ? loadElevation(area) : null,
@@ -132,6 +136,17 @@ export async function exportSite(site, options, models = []) {
     .filter(({ rings }) => ringArea(rings[0]) > SMALLEST_BUILDING)
     .filter(({ rings }) => !shown.some(({ hull }) => overlaps([hull], rings)));
 
+  if (options.lot) {
+    // Whole, even where it leaves the site, so that its area can be measured. It is also on LOT, like any other.
+    const rings = options.lot.rings.map((ring) => ring.map(site.fromLngLat));
+    for (const ring of rings) draw('LOT-SELECTED', ring, true);
+    facts.lot = {
+      area: lotArea(rings),
+      center: middleOf(rings[0]),
+      inside: rings[0].every(site.includes),
+    };
+  }
+
   if (options.linework) {
     for (const { layer, points } of context.lines) {
       for (const part of insideSite(place(points))) {
@@ -172,13 +187,16 @@ export async function exportSite(site, options, models = []) {
     }
   }
 
-  if (options.terrain || needsContext) files['site_3d.dxf'] = solid.toString();
-  if (options.linework || options.terrain) files['site_2d.dxf'] = flat.toString();
+  if (options.terrain || needsContext || options.lot) files['site_3d.dxf'] = solid.toString();
+  if (options.linework || options.terrain || options.lot) files['site_2d.dxf'] = flat.toString();
   files['README.txt'] = describe(site, options, facts, Object.keys(files));
   const largest = Math.max(...Object.values(files).map(({ length: size }) => size));
   const zip = zipSync(Object.fromEntries(Object.entries(files).map(([name, content]) => [name, typeof content === 'string' ? strToU8(content) : content])));
   return { blob: new Blob([zip], { type: 'application/zip' }), name: fileName(site), counts: facts.counts, cityFailed: facts.cityFailed, cityEmpty: facts.cityEmpty, largest };
 }
+
+/** Outline minus holes. */
+export const lotArea = (rings) => rings.reduce((sum, ring, i) => sum + (i ? -1 : 1) * ringArea(ring), 0);
 
 const distance = ([ax, ay], [bx, by]) => Math.hypot(bx - ax, by - ay);
 const length = (points) => points.reduce((sum, point, i) => (i ? sum + distance(points[i - 1], point) : 0), 0);
@@ -253,10 +271,35 @@ function placeModel({ collection, location, altitude, object }, site, ground) {
 
 const fileName = ({ center: [lng, lat], width, depth }) => `citylab-site_${lat.toFixed(5)}_${lng.toFixed(5)}_${Math.round(width)}x${Math.round(depth)}m.zip`;
 
+/** GTM and UTM differ by more than a shift, so the turn and the scale are given too. */
+function describeUtm(site) {
+  const [[x0, y0], [x1, y1]] = [[0, 0], [0, 1000]].map((point) => toUtm(site.toLngLat(point)));
+  const turn = (Math.atan2(x1 - x0, y1 - y0) * 180) / Math.PI;
+  return [
+    `The same origin in UTM 15N (EPSG:32615): ${x0.toFixed(3)} E, ${y0.toFixed(3)} N`,
+    `To place the drawings in UTM 15N: turn them ${Math.abs(turn).toFixed(4)} degrees ${turn < 0 ? 'counterclockwise' : 'clockwise'} around the origin, scale X and Y by ${(Math.hypot(x1 - x0, y1 - y0) / 1000).toFixed(6)}, then move the origin to that point`,
+  ];
+}
+
+function describeLot(site, lot, facts) {
+  if (!lot) return ['None marked'];
+  const [x, y] = facts.center;
+  return [
+    'Layer: LOT-SELECTED',
+    `Area: ${facts.area.toFixed(1)} m2, measured on the city map`,
+    `Center: X ${x.toFixed(1)}, Y ${y.toFixed(1)} in the drawings`,
+    ...(facts.inside ? [] : ['The lot reaches past the site rectangle. LOT-SELECTED has it whole; LOT is cut at the edge']),
+    `POT zone: ${lot.zone || 'unknown'}`,
+    `POT zone source: ${lot.zone ? `${lot.source || 'not given'} (entered by hand, not checked by this tool)` : 'none. The city publishes no zone data that this tool can read'}`,
+    `Lot outline source: ${CITY_CREDIT}. Not a legal boundary or a survey`,
+  ];
+}
+
 function describe(site, options, facts, names) {
   const [lng, lat] = site.toLngLat([0, 0]);
   const { picture } = facts;
   const needsCity = (options.linework || options.objects) && !facts.cityFailed && !facts.cityEmpty;
+  const creditCity = needsCity || options.lot;
   const has = (name) => names.includes(name);
   const lines = [
     'CITYLAB SITE EXPORT',
@@ -272,6 +315,10 @@ function describe(site, options, facts, names) {
       facts.datum ? `Z = 0 in the drawings is ${facts.datum} m above sea level` : 'Z in the 3D drawing is meters above sea level',
       `Contours every ${options.interval} m, terrain grid ${facts.spacing.toFixed(1)} m`,
     ] : ['No terrain: everything sits on a flat plane at Z = 0']),
+    ...describeUtm(site),
+    '',
+    'SELECTED LOT',
+    ...describeLot(site, options.lot, facts.lot),
     '',
     'FILES',
     ...(has('site_3d.dxf') ? ['site_3d.dxf: the 3D model, by layer'] : []),
@@ -315,7 +362,7 @@ function describe(site, options, facts, names) {
     '',
     'CREDITS (keep with any published drawing)',
     ...(options.linework || options.objects ? ['Map data (c) OpenStreetMap contributors, ODbL, openstreetmap.org/copyright. Tiles: OpenFreeMap, (c) OpenMapTiles.'] : []),
-    ...(needsCity ? [`Lots, blocks, curbs, medians and building floors: ${CITY_CREDIT}. The source maps state no license: ask DIGM before publishing or reselling this data.`] : []),
+    ...(creditCity ? [`Lots, blocks, curbs, medians and building floors: ${CITY_CREDIT}. The source maps state no license: ask DIGM before publishing or reselling this data.`] : []),
     ...(options.terrain ? ['Terrain: AWS Terrain Tiles (Mapzen), SRTM courtesy of the U.S. Geological Survey.'] : []),
     ...(picture ? [
       `Satellite image: ${CREDIT}.`,
