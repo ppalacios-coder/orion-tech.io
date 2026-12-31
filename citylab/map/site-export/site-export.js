@@ -1,8 +1,13 @@
 // "Export site": draw a rectangle on the map and download its terrain, linework and 3D buildings.
-import { createSite, exportSite } from './export.js';
-import { toGtm } from './projection.js';
+import { lotAt } from './city.js';
+import { createSite, exportSite, lotArea } from './export.js';
+import { fromGtm, toGtm } from './projection.js';
+import { contains } from './shapes.js';
 
 const SOURCE = 'citylab-site';
+const LOT_SOURCE = 'citylab-lot';
+const LOT_MARGIN = 100; // meters around a marked lot when there is no rectangle yet
+const POT_MAP = 'https://pot.muniguate.com/mapa.php';
 const MIN_SIDE = 20;
 const MAX_SIDE = 3000;
 
@@ -14,6 +19,15 @@ const PANEL = `
       <label>Width <input name="width" type="number" min="${MIN_SIDE}" max="${MAX_SIDE}" step="any" inputmode="decimal"> m</label>
       <label>Depth <input name="depth" type="number" min="${MIN_SIDE}" max="${MAX_SIDE}" step="any" inputmode="decimal"> m</label>
     </div>
+    <button type="button" class="site-lot" aria-pressed="false">Mark a lot</button>
+    <fieldset class="site-lot-facts" hidden>
+      <p><strong class="site-lot-area"></strong> <button type="button" class="site-unmark">Remove</button></p>
+      <label>POT zone
+        <select name="zone"><option value="">Unknown</option>${['G0', 'G1', 'G2', 'G3', 'G4', 'G5'].map((zone) => `<option>${zone}</option>`).join('')}</select>
+        <a href="${POT_MAP}" target="_blank" rel="noopener">City map</a>
+      </label>
+      <label>Source <input name="zoneSource" type="text" maxlength="200" placeholder="Document and date" disabled></label>
+    </fieldset>
     <label><input name="terrain" type="checkbox" checked> Terrain and contours</label>
     <label><input name="linework" type="checkbox" checked> Lots, curbs and linework</label>
     <label><input name="objects" type="checkbox" checked> 3D buildings</label>
@@ -38,9 +52,11 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
   document.body.append(panel);
   const find = (selector) => panel.querySelector(selector);
   const [toggle, body, draw, download, clear, status] = ['.site-toggle', '#site-body', '.site-draw', '.site-download', '.site-clear', '.site-status'].map(find);
-  const { width, depth, terrain, linework, objects, satellite, interval, fromZero } = panel.elements;
+  const [markLot, lotFacts, lotSize, unmark] = ['.site-lot', '.site-lot-facts', '.site-lot-area', '.site-unmark'].map(find);
+  const { width, depth, terrain, linework, objects, satellite, interval, fromZero, zone, zoneSource } = panel.elements;
   const canvas = map.getCanvasContainer();
   let site = null;
+  let lot = null; // rings of [lng, lat]
   let start = null; // the first corner, while dragging
   let busy = false;
 
@@ -52,7 +68,9 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
   function refresh() {
     const chosen = terrain.checked || linework.checked || objects.checked || satellite.checked;
     download.disabled = busy || !site || !chosen;
-    clear.disabled = busy || !site;
+    clear.disabled = busy || !(site || lot);
+    markLot.disabled = busy;
+    zoneSource.disabled = !zone.value;
     interval.disabled = fromZero.disabled = !terrain.checked;
   }
 
@@ -66,15 +84,26 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
     refresh();
   }
 
+  function setLot(rings) {
+    lot = rings;
+    lotFacts.hidden = !lot;
+    zone.value = zoneSource.value = ''; // they belong to the lot marked before
+    if (lot) lotSize.textContent = `Lot of ${Math.round(lotArea(lot.map((ring) => ring.map(toGtm)))).toLocaleString('en-US')} m²`;
+    show();
+    refresh();
+  }
+
   function show() {
-    const ring = site ? [...site.corners, site.corners[0]].map(site.toLngLat) : [];
-    const data = { type: 'FeatureCollection', features: site ? [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } }] : [] };
-    const source = map.getSource(SOURCE);
-    if (source) return source.setData(data);
-    if (!site || !map.getStyle()) return;
-    map.addSource(SOURCE, { type: 'geojson', data });
-    map.addLayer({ id: `${SOURCE}-fill`, type: 'fill', source: SOURCE, paint: { 'fill-color': '#d7261e', 'fill-opacity': 0.08 } });
-    map.addLayer({ id: `${SOURCE}-line`, type: 'line', source: SOURCE, paint: { 'line-color': '#d7261e', 'line-width': 2 } });
+    const drawLayer = (source, rings, opacity) => {
+      const data = { type: 'FeatureCollection', features: rings ? [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: rings } }] : [] };
+      if (map.getSource(source)) return map.getSource(source).setData(data);
+      if (!rings || !map.getStyle()) return;
+      map.addSource(source, { type: 'geojson', data });
+      map.addLayer({ id: `${source}-fill`, type: 'fill', source, paint: { 'fill-color': '#d7261e', 'fill-opacity': opacity } });
+      map.addLayer({ id: `${source}-line`, type: 'line', source, paint: { 'line-color': '#d7261e', 'line-width': 2 } });
+    };
+    drawLayer(SOURCE, site && [[...site.corners, site.corners[0]].map(site.toLngLat)], 0.08);
+    drawLayer(LOT_SOURCE, lot && lot.map((ring) => [...ring, ring[0]]), 0.35);
   }
   map.on('style.load', show); // changing the base style drops added layers
 
@@ -140,7 +169,11 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
   for (const type of ['mousedown', 'touchstart', 'touchmove']) {
     canvas.addEventListener(type, (event) => { if (armed()) own(event); }, { capture: true, passive: false });
   }
-  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && armed()) arm(false); });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    if (armed()) arm(false);
+    if (marking()) armLot(false);
+  });
 
   function swallowClick() {
     const stop = (event) => event.stopPropagation();
@@ -148,16 +181,72 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
     setTimeout(() => canvas.removeEventListener('click', stop, true), 50);
   }
 
+  // ---------- Marking a lot ----------
+
+  let pressed = null;
+  const marking = () => markLot.getAttribute('aria-pressed') === 'true';
+  function armLot(on) {
+    markLot.setAttribute('aria-pressed', String(on));
+    markLot.textContent = on ? 'Click a lot (Esc to cancel)' : 'Mark a lot';
+    canvas.classList.toggle('site-marking', on);
+  }
+
+  // The map can still be moved while marking, so only a press that stays in place counts.
+  canvas.addEventListener('pointerdown', ({ clientX, clientY }) => { pressed = [clientX, clientY]; }, true);
+  canvas.addEventListener('click', async (event) => {
+    if (!marking()) return;
+    own(event);
+    if (pressed && Math.hypot(event.clientX - pressed[0], event.clientY - pressed[1]) > 5) return;
+    const at = lngLatAt(event);
+    armLot(false);
+    busy = true;
+    refresh();
+    say('Looking for the lot…');
+    try {
+      const rings = await lotAt(at);
+      if (!rings) return say('The city map has no lot there. It covers the Municipalidad de Guatemala only.', true);
+      setLot(rings);
+      if (!site) setSite(around(rings[0]));
+      const whole = rings[0].every((point) => site.includes(site.fromLngLat(point)));
+      say(whole ? '' : 'The lot reaches past the rectangle. It is exported whole anyway.');
+    } catch (error) {
+      console.error('CityLab: the lot could not be read', error);
+      say('The city map did not answer. Try again.', true);
+    } finally {
+      busy = false;
+      refresh();
+    }
+  }, true);
+
+  function around(ring) {
+    const points = ring.map(toGtm);
+    const [[left, right], [low, high]] = [0, 1].map((axis) => points.map((point) => point[axis])).map((values) => [Math.min(...values), Math.max(...values)]);
+    const side = Math.min(MAX_SIDE, Math.ceil((Math.max(right - left, high - low) + 2 * LOT_MARGIN) / 10) * 10);
+    return { center: fromGtm([(left + right) / 2, (low + high) / 2]), width: side, depth: side, bearing: 0 };
+  }
+
+  markLot.addEventListener('click', () => {
+    arm(false);
+    armLot(!marking());
+  });
+  unmark.addEventListener('click', () => setLot(null));
+
   // ---------- Panel ----------
 
   toggle.addEventListener('click', () => {
     body.hidden = !body.hidden;
     toggle.setAttribute('aria-expanded', String(!body.hidden));
-    if (body.hidden) arm(false);
-    else if (!site) say(HINT);
+    if (body.hidden) {
+      arm(false);
+      armLot(false);
+    } else if (!site) say(HINT);
   });
-  draw.addEventListener('click', () => arm(!armed()));
+  draw.addEventListener('click', () => {
+    armLot(false);
+    arm(!armed());
+  });
   clear.addEventListener('click', () => {
+    setLot(null);
     setSite(null);
     width.value = depth.value = '';
     say(HINT);
@@ -174,12 +263,18 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
   panel.addEventListener('change', refresh);
   panel.addEventListener('submit', (event) => event.preventDefault());
 
+  const lotOnSite = () => {
+    const ring = lot[0].map(site.fromLngLat);
+    return ring.some(site.includes) || site.corners.some((corner) => contains(ring, corner));
+  };
+
   download.addEventListener('click', async () => {
+    if (lot && !lotOnSite()) return say('The marked lot is outside the rectangle. Move the rectangle, or mark another lot.', true);
     busy = true;
     refresh();
     say('Preparing the files…');
     try {
-      const options = { terrain: terrain.checked, linework: linework.checked, objects: objects.checked, satellite: satellite.checked, interval: Number(interval.value), fromZero: fromZero.checked };
+      const options = { terrain: terrain.checked, linework: linework.checked, objects: objects.checked, satellite: satellite.checked, interval: Number(interval.value), fromZero: fromZero.checked, lot: lot && { rings: lot, zone: zone.value, source: zoneSource.value.replace(/\s+/g, ' ').trim() } };
       const { blob, name, counts, cityFailed, cityEmpty, largest } = await exportSite(site, options, options.objects ? await getModels() : []);
       const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
       link.click();
@@ -187,6 +282,7 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
       const unsure = (counts['3D buildings with an assumed height'] ?? 0) + (counts['3D buildings with a height estimated from a range of floors'] ?? 0);
       say([
         'Downloaded.',
+        lot && !zone.value && 'The POT zone of the lot is marked as unknown.',
         cityFailed && 'The city maps did not answer, so there are no lots or curbs.',
         cityEmpty && 'This site is outside the city maps, so there are no lots or curbs.',
         largest > 150e6 && `The 3D drawing is ${Math.round(largest / 1e6)} MB once unzipped. Draw a smaller site if your program is slow.`,
