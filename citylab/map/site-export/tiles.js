@@ -30,20 +30,26 @@ export const degreeGrid = (zoom) => {
   };
 };
 
-/** Every tile over [west, south, east, north], as [{ box, features(layer, type) }]. */
-export async function loadTiles([west, south, east, north], grid, urlOf) {
+/** Every tile over [west, south, east, north]; read(x, y) gives the bytes of one. Returns [{ box, features(layer, type) }]. */
+export async function loadTiles([west, south, east, north], grid, read) {
   const [left, top] = grid.tileAt([west, north]);
   const [right, bottom] = grid.tileAt([east, south]);
   const jobs = [];
-  for (let x = left; x <= right; x++) for (let y = top; y <= bottom; y++) jobs.push(loadTile(grid, urlOf(x, y), x, y));
+  for (let x = left; x <= right; x++) for (let y = top; y <= bottom; y++) jobs.push(loadTile(grid, read, x, y));
   return Promise.all(jobs);
 }
 
-async function loadTile(grid, url, column, row) {
+/** A tile from a web address, or nothing where the server has none. */
+export async function fetchTile(url) {
   const response = await fetch(url);
-  const empty = response.status === 404 || response.status === 204;
-  if (!response.ok && !empty) throw new Error(`Map tile: HTTP ${response.status}`);
-  const { layers } = empty ? { layers: {} } : new VectorTile(new PbfReader(new Uint8Array(await response.arrayBuffer())));
+  if (response.status === 404 || response.status === 204) return null;
+  if (!response.ok) throw new Error(`Map tile: HTTP ${response.status}`);
+  return response.arrayBuffer();
+}
+
+async function loadTile(grid, read, column, row) {
+  const data = await read(column, row);
+  const { layers } = data ? new VectorTile(new PbfReader(new Uint8Array(data))) : { layers: {} };
   const box = [...grid.place(column, row), ...grid.place(column + 1, row + 1)];
   return {
     box,

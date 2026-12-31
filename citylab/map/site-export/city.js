@@ -1,6 +1,6 @@
 // Lots, blocks, curbs, medians and buildings from the public web maps of the Municipalidad de Guatemala.
 import { contains } from './shapes.js';
-import { cutToTile, degreeGrid, fromWorld, joinParts, loadTiles, mercatorGrid, ringArea, toWorld } from './tiles.js';
+import { cutToTile, degreeGrid, fetchTile, fromWorld, joinParts, loadTiles, mercatorGrid, ringArea, toWorld } from './tiles.js';
 
 const SERVICES = 'https://tiles.arcgis.com/tiles/KpHXbQVRsuq80m4J/arcgis/rest/services';
 const ZOOM = 16; // the sharpest level of both maps
@@ -12,7 +12,7 @@ const FLOORS = { 3: [1, 1], 4: [2, 2], 5: [3, 3], 6: [4, 19] };
 // The 2021 map groups floors differently, which narrows down the 4 to 19 group.
 const FLOORS_2021 = { 1: [3, 6], 2: [7, 13], 3: [14, 19], 4: [20, 31] };
 
-const currentTiles = (area) => loadTiles(area, mercatorGrid(ZOOM), (x, y) => `${SERVICES}/MapaBaseDatosAbiertosV1/VectorTileServer/tile/${ZOOM}/${y}/${x}.pbf`);
+const currentTiles = (area) => loadTiles(area, mercatorGrid(ZOOM), (x, y) => fetchTile(`${SERVICES}/MapaBaseDatosAbiertosV1/VectorTileServer/tile/${ZOOM}/${y}/${x}.pbf`));
 
 /** Whole polygons of one source layer. `describe` gives their fields, or nothing to leave one out. */
 function collect(tiles, source, describe, tolerance) {
@@ -42,7 +42,7 @@ export async function lotAt([lng, lat]) {
 export async function loadCity(area) {
   const [current, older] = await Promise.all([
     currentTiles(area),
-    loadTiles(area, degreeGrid(ZOOM), (x, y) => `${SERVICES}/MAPA_BASE_2021/VectorTileServer/tile/${ZOOM}/${y}/${x}.pbf`),
+    loadTiles(area, degreeGrid(ZOOM), (x, y) => fetchTile(`${SERVICES}/MAPA_BASE_2021/VectorTileServer/tile/${ZOOM}/${y}/${x}.pbf`)),
   ]);
   const byFloors = (table) => ({ _symbol: symbol }) => table[symbol] && { key: symbol, floors: table[symbol] };
 

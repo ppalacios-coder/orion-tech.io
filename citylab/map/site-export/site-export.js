@@ -2,6 +2,7 @@
 import { lotAt } from './city.js';
 import { createSite, exportSite, lotArea } from './export.js';
 import { fromGtm, toGtm } from './projection.js';
+import { POT_SOURCE, zonesOf } from './pot.js';
 import { contains } from './shapes.js';
 
 const SOURCE = 'citylab-site';
@@ -27,6 +28,7 @@ const PANEL = `
         <a href="${POT_MAP}" target="_blank" rel="noopener">City map</a>
       </label>
       <label>Source <input name="zoneSource" type="text" maxlength="200" placeholder="Document and date" disabled></label>
+      <p class="site-zone-note muted"></p>
     </fieldset>
     <label><input name="terrain" type="checkbox" checked> Terrain and contours</label>
     <label><input name="linework" type="checkbox" checked> Lots, curbs and linework</label>
@@ -52,11 +54,12 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
   document.body.append(panel);
   const find = (selector) => panel.querySelector(selector);
   const [toggle, body, draw, download, clear, status] = ['.site-toggle', '#site-body', '.site-draw', '.site-download', '.site-clear', '.site-status'].map(find);
-  const [markLot, lotFacts, lotSize, unmark] = ['.site-lot', '.site-lot-facts', '.site-lot-area', '.site-unmark'].map(find);
+  const [markLot, lotFacts, lotSize, unmark, zoneNote] = ['.site-lot', '.site-lot-facts', '.site-lot-area', '.site-unmark', '.site-zone-note'].map(find);
   const { width, depth, terrain, linework, objects, satellite, interval, fromZero, zone, zoneSource } = panel.elements;
   const canvas = map.getCanvasContainer();
   let site = null;
   let lot = null; // rings of [lng, lat]
+  let lookup = null; // { source, note } while the zone is the one read from Umbral's map
   let start = null; // the first corner, while dragging
   let busy = false;
 
@@ -87,7 +90,8 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
   function setLot(rings) {
     lot = rings;
     lotFacts.hidden = !lot;
-    zone.value = zoneSource.value = ''; // they belong to the lot marked before
+    lookup = null; // the zone belongs to the lot marked before
+    zone.value = zoneSource.value = zoneNote.textContent = '';
     if (lot) lotSize.textContent = `Lot of ${Math.round(lotArea(lot.map((ring) => ring.map(toGtm)))).toLocaleString('en-US')} m²`;
     show();
     refresh();
@@ -206,6 +210,7 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
       const rings = await lotAt(at);
       if (!rings) return say('The city map has no lot there. It covers the Municipalidad de Guatemala only.', true);
       setLot(rings);
+      await fillZone(rings);
       if (!site) setSite(around(rings[0]));
       const whole = rings[0].every((point) => site.includes(site.fromLngLat(point)));
       say(whole ? '' : 'The lot reaches past the rectangle. It is exported whole anyway.');
@@ -218,6 +223,30 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
     }
   }, true);
 
+  async function fillZone(rings) {
+    let zones;
+    try {
+      zones = await zonesOf(rings);
+    } catch (error) {
+      console.error("CityLab: Umbral's map is not available", error);
+      zoneNote.textContent = "Umbral's map did not answer. Choose the zone by hand, or leave it unknown.";
+      return;
+    }
+    const shares = zones.map(({ zone: name, share }) => `${name} on ${Math.round(share * 100)}%`).join(', ');
+    if (zones.length === 1) {
+      zone.value = zones[0].zone;
+      zoneSource.value = 'Umbral, Mapa POT (unofficial)';
+      zoneNote.textContent = "Read from Umbral's map. Unofficial, and without PLOTs. Confirm it with the city.";
+      lookup = { source: `${POT_SOURCE}. Read ${new Date().toISOString().slice(0, 10)}` };
+    } else if (zones.length) {
+      zoneNote.textContent = `Umbral's map has more than one zone here: ${shares}. Choose one by hand.`;
+      lookup = { note: `Umbral's unofficial map has more than one zone on this lot: ${shares}` };
+    } else {
+      zoneNote.textContent = "Umbral's map has no zone for this lot. Choose it by hand, or leave it unknown.";
+      lookup = { note: "Umbral's unofficial map has no zone for this lot" };
+    }
+  }
+
   function around(ring) {
     const points = ring.map(toGtm);
     const [[left, right], [low, high]] = [0, 1].map((axis) => points.map((point) => point[axis])).map((values) => [Math.min(...values), Math.max(...values)]);
@@ -229,6 +258,13 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
     arm(false);
     armLot(!marking());
   });
+  // A zone chosen by hand has its own source.
+  zone.addEventListener('change', () => {
+    zoneSource.value = '';
+    if (lookup) lookup.source = null;
+    zoneNote.textContent = '';
+  });
+  zoneSource.addEventListener('input', () => { if (lookup) lookup.source = null; });
   unmark.addEventListener('click', () => setLot(null));
 
   // ---------- Panel ----------
@@ -274,7 +310,7 @@ export function initSiteExport(map, { getModels = () => [] } = {}) {
     refresh();
     say('Preparing the files…');
     try {
-      const options = { terrain: terrain.checked, linework: linework.checked, objects: objects.checked, satellite: satellite.checked, interval: Number(interval.value), fromZero: fromZero.checked, lot: lot && { rings: lot, zone: zone.value, source: zoneSource.value.replace(/\s+/g, ' ').trim() } };
+      const options = { terrain: terrain.checked, linework: linework.checked, objects: objects.checked, satellite: satellite.checked, interval: Number(interval.value), fromZero: fromZero.checked, lot: lot && { rings: lot, zone: zone.value, source: lookup?.source ?? zoneSource.value.replace(/\s+/g, ' ').trim(), byHand: !lookup?.source, note: lookup?.note } };
       const { blob, name, counts, cityFailed, cityEmpty, largest } = await exportSite(site, options, options.objects ? await getModels() : []);
       const link = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
       link.click();

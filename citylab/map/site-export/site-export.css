@@ -13,6 +13,8 @@
 #site-export input[type="number"], #site-export select { padding: 3px 4px; border: 1px solid #ccc; border-radius: 4px; background: #fff; font: inherit; }
 .site-lot-facts { margin: 6px 0; padding: 0 0 6px; border: 0; border-bottom: 1px solid #ddd; }
 .site-lot-facts p { display: flex; align-items: center; justify-content: space-between; margin: 0; }
+.site-lot-facts .site-zone-note { font-size: 11px; }
+.site-zone-note:empty { display: none; }
 #site-export .site-unmark { width: auto; padding: 2px 8px; font-size: 12px; }
 #site-export .site-lot-facts a { margin-left: auto; color: #111; font-size: 12px; }
 #site-export input[type="text"] { flex: 1; min-width: 0; padding: 3px 4px; border: 1px solid #ccc; border-radius: 4px; background: #fff; font: inherit; }
